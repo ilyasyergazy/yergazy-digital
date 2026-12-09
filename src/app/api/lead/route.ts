@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
 
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://yergazy.digital';
+
 type Lead = {
   form?: string;
   name?: string;
@@ -49,8 +51,10 @@ export async function POST(req: Request) {
   // bots fill the hidden field – pretend success
   if (body.company) return NextResponse.json({ ok: true });
 
-  const phoneDigits = clean(body.phone, 40).replace(/\D/g, '');
+  let phoneDigits = clean(body.phone, 40).replace(/\D/g, '');
   if (phoneDigits.length < 10) return NextResponse.json({ ok: false, error: 'phone' }, { status: 422 });
+  // 8 777 … → 7 777 … (KZ/RU), otherwise wa.me / t.me can't find the number
+  if (phoneDigits.length === 11 && phoneDigits.startsWith('8')) phoneDigits = '7' + phoneDigits.slice(1);
 
   const form = FORMS[clean(body.form, 20)] || 'заявка';
   const name = clean(body.name, 80) || 'без имени';
@@ -91,7 +95,17 @@ export async function POST(req: Request) {
           chat_id: chat,
           text,
           parse_mode: 'HTML',
-          reply_markup: { inline_keyboard: [[{ text: 'написать в whatsapp', url: `https://wa.me/${phoneDigits}` }]] },
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: 'написать в whatsapp', url: `https://wa.me/${phoneDigits}` }],
+              [
+                // t.me/+номер opens the chat if the person allows search by phone
+                { text: 'написать в телеграм', url: `https://t.me/+${phoneDigits}` },
+                // Telegram buttons only take http(s) links, so the call goes through a page that opens tel:
+                { text: 'позвонить', url: `${SITE}/api/call/${phoneDigits}` },
+              ],
+            ],
+          },
         }),
       }).then((r) => { if (!r.ok) throw new Error('telegram ' + r.status); }),
     );
