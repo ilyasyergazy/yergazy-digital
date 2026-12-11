@@ -10,6 +10,7 @@ type Lead = {
   phone?: string;
   needs?: string[];
   company?: string; // honeypot
+  t?: number; // ms the visitor spent on the page before sending
   utm?: Record<string, string>;
   referrer?: string;
   page?: string;
@@ -41,6 +42,63 @@ function source(utm: Record<string, string>, referrer: string) {
   }
 }
 
+/* ---------- repeat & bot guard ----------
+ * same phone within REPEAT_DAYS → no new notification, the site says «вы уже оставляли заявку».
+ * memory is Upstash Redis (Vercel Marketplace, free tier) when its env vars are set –
+ * it survives restarts and works across devices. without it we fall back to the
+ * instance memory (works for hours, not days) plus the visitor's own browser.
+ */
+const REPEAT_DAYS = 30;
+const MIN_FILL_MS = 2500; // a human can't open the page and send a form faster
+const IP_LIMIT = 5; // leads per IP …
+const IP_WINDOW = 60 * 60; // … per hour (seconds)
+
+const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const mem = new Map<string, { n: number; until: number }>();
+
+async function kv(cmd: (string | number)[]): Promise<unknown> {
+  const r = await fetch(KV_URL!, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${KV_TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify(cmd),
+    cache: 'no-store',
+  });
+  if (!r.ok) throw new Error('kv ' + r.status);
+  return ((await r.json()) as { result: unknown }).result;
+}
+
+/** true if the key was free (first time), false if it was already taken */
+async function claim(key: string, ttl: number): Promise<boolean> {
+  if (KV_URL && KV_TOKEN) {
+    try { return (await kv(['SET', key, Date.now(), 'NX', 'EX', ttl])) === 'OK'; } catch (e) { console.error('kv failed', e); }
+  }
+  const now = Date.now();
+  const hit = mem.get(key);
+  if (hit && hit.until > now) return false;
+  mem.set(key, { n: 1, until: now + ttl * 1000 });
+  return true;
+}
+async function release(key: string) {
+  mem.delete(key);
+  if (KV_URL && KV_TOKEN) await kv(['DEL', key]).catch(() => {});
+}
+/** counts hits per window, returns the count after this hit */
+async function bump(key: string, ttl: number): Promise<number> {
+  if (KV_URL && KV_TOKEN) {
+    try {
+      const n = Number(await kv(['INCR', key]));
+      if (n === 1) await kv(['EXPIRE', key, ttl]);
+      return n;
+    } catch (e) { console.error('kv failed', e); }
+  }
+  const now = Date.now();
+  const hit = mem.get(key);
+  if (!hit || hit.until <= now) { mem.set(key, { n: 1, until: now + ttl * 1000 }); return 1; }
+  hit.n += 1;
+  return hit.n;
+}
+
 export async function POST(req: Request) {
   let body: Lead;
   try {
@@ -48,13 +106,27 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
-  // bots fill the hidden field – pretend success
+  // bots fill the hidden field or send instantly – pretend success, notify nobody
   if (body.company) return NextResponse.json({ ok: true });
+  if (typeof body.t === 'number' && body.t < MIN_FILL_MS) return NextResponse.json({ ok: true });
+
+  const ip = (req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '').split(',')[0].trim();
+  if (ip && (await bump(`lead:ip:${ip}`, IP_WINDOW)) > IP_LIMIT) {
+    console.warn('lead rate limited', ip);
+    return NextResponse.json({ ok: false, error: 'rate' }, { status: 429 });
+  }
 
   let phoneDigits = clean(body.phone, 40).replace(/\D/g, '');
   if (phoneDigits.length < 10) return NextResponse.json({ ok: false, error: 'phone' }, { status: 422 });
   // 8 777 … → 7 777 … (KZ/RU), otherwise wa.me / t.me can't find the number
   if (phoneDigits.length === 11 && phoneDigits.startsWith('8')) phoneDigits = '7' + phoneDigits.slice(1);
+
+  // one lead per phone per REPEAT_DAYS: a repeat gets «вы уже оставляли заявку» and no notification
+  const repeatKey = `lead:phone:${phoneDigits}`;
+  if (!(await claim(repeatKey, REPEAT_DAYS * 86400))) {
+    console.info('repeat lead skipped', phoneDigits.slice(-4));
+    return NextResponse.json({ ok: true, repeat: true });
+  }
 
   const form = FORMS[clean(body.form, 20)] || 'заявка';
   const name = clean(body.name, 80) || 'без имени';
@@ -124,11 +196,13 @@ export async function POST(req: Request) {
 
   if (!jobs.length) {
     console.error('lead received but TELEGRAM_* / SHEETS_WEBHOOK_URL are not set', { form, name, phone });
+    await release(repeatKey);
     return NextResponse.json({ ok: false, error: 'not_configured' }, { status: 503 });
   }
   const results = await Promise.allSettled(jobs);
   const delivered = results.filter((r) => r.status === 'fulfilled').length;
   results.forEach((r) => { if (r.status === 'rejected') console.error('lead delivery failed', r.reason); });
-  if (!delivered) return NextResponse.json({ ok: false }, { status: 502 });
+  // nothing delivered → let the visitor try again
+  if (!delivered) { await release(repeatKey); return NextResponse.json({ ok: false }, { status: 502 }); }
   return NextResponse.json({ ok: true, delivered });
 }

@@ -178,14 +178,28 @@ export function initSite(): () => void {
 
   /* ---------- sending ---------- */
   const digits = (v: string) => (v || '').replace(/\D/g, '');
-  const send = async (payload: Record<string, unknown>) => {
+  // phones that already sent a lead from this browser – a repeat within 30 days isn't sent again
+  const SENT_KEY = 'yd-leads', SENT_DAYS = 30;
+  const sentMap = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SENT_KEY) || '{}'); } catch { return {}; } };
+  const sentBefore = (phone: string) => { const at = sentMap()[phone]; return !!at && Date.now() - at < SENT_DAYS * 864e5; };
+  const rememberSent = (phone: string) => {
+    try { const m = sentMap(); m[phone] = Date.now(); localStorage.setItem(SENT_KEY, JSON.stringify(m)); } catch { /* private mode */ }
+  };
+  /** sends a lead; returns true when this phone already left a lead recently (nothing new was sent) */
+  const send = async (payload: Record<string, unknown>): Promise<boolean> => {
+    const phone = digits(String(payload.phone || '')).replace(/^8/, '7');
+    if (sentBefore(phone)) return true;
     const res = await fetch('/api/lead', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...payload, utm: utm(), referrer: ref(), page: location.pathname }),
+      body: JSON.stringify({ ...payload, t: Math.round(performance.now()), utm: utm(), referrer: ref(), page: location.pathname }),
     });
     if (!res.ok) throw new Error('send failed');
+    const data = await res.json().catch(() => ({}));
+    rememberSent(phone);
+    return !!data.repeat;
   };
+  const repeatToast = () => toast('вы уже оставляли заявку', 'она у меня – скоро напишу вам в whatsapp');
   const goal = (name: 'lead' | 'checklist') => {
     try {
       const ymId = Number(doc.dataset.ym || 0);
@@ -296,8 +310,9 @@ export function initSite(): () => void {
       if (!phoneOk(tel)) return;
       const btn = form.querySelector('.mb') as HTMLElement;
       const restore = spinBtn(btn, btn.innerHTML);
+      let repeat = false;
       try {
-        await send({
+        repeat = await send({
           form: kind === 'lead' ? 'checklist' : 'task',
           name: (form.querySelector('input[name=name]') as HTMLInputElement).value,
           phone: tel.value,
@@ -306,7 +321,7 @@ export function initSite(): () => void {
         });
       } catch { restore(); fail(); return; }
       restore();
-      goal(kind === 'lead' ? 'checklist' : 'lead');
+      if (!repeat) goal(kind === 'lead' ? 'checklist' : 'lead');
       const done = ov.querySelector('[data-done]') as HTMLElement;
       form.classList.add('out');
       setTimeout(() => {
@@ -314,7 +329,8 @@ export function initSite(): () => void {
         form.querySelectorAll('.ch.on').forEach((c) => c.classList.remove('on'));
         done.classList.remove('hide'); done.classList.add('pre'); void done.offsetWidth; done.classList.remove('pre'); fitModal();
       }, 320);
-      toast(kind === 'lead' ? 'чек-лист готов' : 'заявка отправлена');
+      if (repeat && kind === 'task') repeatToast();
+      else toast(kind === 'lead' ? 'чек-лист готов' : 'заявка отправлена');
     });
   });
 
@@ -325,6 +341,12 @@ export function initSite(): () => void {
     const name = f.querySelector('input[type=text]') as HTMLInputElement;
     const tel = f.querySelector('input[type=tel]') as HTMLInputElement;
     name.name = 'name'; tel.name = 'phone';
+    // hidden field for bots, same as in the popups
+    const hp = document.createElement('input');
+    Object.assign(hp, { type: 'text', name: 'company', tabIndex: -1, autocomplete: 'off' });
+    hp.setAttribute('aria-hidden', 'true');
+    hp.style.cssText = 'position:absolute;left:-9999px;opacity:0';
+    f.prepend(hp);
     name.autocomplete = 'name'; tel.autocomplete = 'tel';
     const em = document.createElement('span');
     em.className = 'em'; em.textContent = 'не хватает цифр в номере';
@@ -345,12 +367,12 @@ export function initSite(): () => void {
       const label = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = '<span class="spin" style="display:inline-block;vertical-align:-4px;margin-right:12px"></span>отправляю';
+      let repeat = false;
       try {
-        await send({ form: 'final', name: name.value, phone: tel.value, needs: [] });
+        repeat = await send({ form: 'final', name: name.value, phone: tel.value, needs: [], company: hp.value });
       } catch { btn.disabled = false; btn.innerHTML = label; fail(); return; }
-      goal('lead');
-      btn.innerHTML = 'ваша заявка у меня';
-      toast('заявка отправлена');
+      if (repeat) { btn.innerHTML = 'заявка уже у меня'; repeatToast(); }
+      else { goal('lead'); btn.innerHTML = 'ваша заявка у меня'; toast('заявка отправлена'); }
       setTimeout(() => { btn.disabled = false; btn.innerHTML = label; f.reset(); em.classList.remove('on'); }, 3500);
     });
   });
