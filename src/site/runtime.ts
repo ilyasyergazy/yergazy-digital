@@ -181,6 +181,8 @@ export function initSite(): () => void {
   // phones that already sent a lead from this browser – a repeat within 30 days isn't sent again
   const SENT_KEY = 'yd-leads', SENT_DAYS = 30;
   const sentMap = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SENT_KEY) || '{}'); } catch { return {}; } };
+  // only Kazakhstan numbers (+7 6xx / +7 7xx) go through the form; others get whatsapp / telegram buttons
+  const isKz = (v: string) => { const d = digits(v).replace(/^8/, '7'); return d.length === 11 && d[0] === '7' && (d[1] === '7' || d[1] === '6'); };
   const sentBefore = (phone: string) => { const at = sentMap()[phone]; return !!at && Date.now() - at < SENT_DAYS * 864e5; };
   const rememberSent = (phone: string) => {
     try { const m = sentMap(); m[phone] = Date.now(); localStorage.setItem(SENT_KEY, JSON.stringify(m)); } catch { /* private mode */ }
@@ -289,6 +291,27 @@ export function initSite(): () => void {
     doc.style.overflow = '';
     lastFocus?.focus?.({ preventScroll: true });
   };
+  // a non-KZ number: nothing is sent (no telegram, no pixel), the visitor gets direct buttons instead
+  const foreign = document.createElement('div');
+  foreign.className = 'ov'; foreign.id = 'ov-foreign'; foreign.setAttribute('aria-hidden', 'true');
+  foreign.innerHTML = `<div class="mdl dark" role="dialog" aria-label="номер не из казахстана">
+    <div class="grab"></div>
+    <button class="x" type="button" aria-label="закрыть" data-close=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6F5F4" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <div class="view">
+      <div class="mt">вы не<br>из казахстана?</div>
+      <div class="ms">заявки на сайте принимаю с&nbsp;казахстанских номеров. из другой страны – напишите мне напрямую</div>
+      <a class="mb" href="${'https://wa.me/77016545675'}" target="_blank" rel="noopener" data-close-later="">написать в whatsapp</a>
+      <a class="mb ghost" href="${'https://t.me/ilyasyergazy'}" target="_blank" rel="noopener" data-close-later="">написать в телеграм</a>
+    </div>
+  </div>`;
+  document.getElementById('toasts')?.before(foreign);
+  const showForeign = () => {
+    if (openOv) closeModal();
+    lastFocus = document.activeElement as HTMLElement;
+    foreign.classList.add('on'); foreign.setAttribute('aria-hidden', 'false'); openOv = foreign;
+    doc.style.overflow = 'hidden';
+    w.gtag?.('event', 'lead_foreign_number');
+  };
   document.querySelectorAll<HTMLElement>('.ov').forEach((ov) => {
     ov.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
@@ -308,6 +331,7 @@ export function initSite(): () => void {
       const ov = form.closest('.ov') as HTMLElement;
       const tel = form.querySelector('input[type=tel]') as HTMLInputElement;
       if (!phoneOk(tel)) return;
+      if (!isKz(tel.value)) { showForeign(); return; }
       const btn = form.querySelector('.mb') as HTMLElement;
       const restore = spinBtn(btn, btn.innerHTML);
       let repeat = false;
@@ -364,6 +388,7 @@ export function initSite(): () => void {
         tel.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 350 });
         em.classList.add('on'); tel.focus(); return;
       }
+      if (!isKz(tel.value)) { showForeign(); return; }
       const label = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = '<span class="spin" style="display:inline-block;vertical-align:-4px;margin-right:12px"></span>отправляю';
