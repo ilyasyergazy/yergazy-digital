@@ -166,10 +166,10 @@ function mount(box: HTMLElement) {
     // only Kazakhstan numbers (+7 6xx / +7 7xx) are sent; others get direct buttons, no Lead event
     const d = tel.value.replace(/\D/g, '');
     if (!(d[1] === '7' || d[1] === '6')) {
-      form.innerHTML = `${prog(6)}<h3 class="qq">вы не<br>из казахстана?</h3>
-        <p class="qp">заявки принимаем с&nbsp;казахстанских номеров.<br>из другой страны – напишите нам напрямую</p>
-        <a class="btn" href="https://wa.me/77016545675" target="_blank" rel="noopener" style="width:100%;box-sizing:border-box;text-align:center">написать в whatsapp</a>
-        <a class="bk" href="https://t.me/ilyasyergazy" target="_blank" rel="noopener">написать в телеграм →</a>`;
+      form.innerHTML = `${prog(6)}<h3 class="qq">вы не<br>из Казахстана?</h3>
+        <p class="qp">заявки принимаются только с&nbsp;казахстанских номеров.<br>из другой страны – напишите нам напрямую</p>
+        <a class="btn" href="https://wa.me/77016545675" target="_blank" rel="noopener" style="width:100%;box-sizing:border-box;text-align:center">написать в WhatsApp</a>
+        <a class="bk" href="https://t.me/ilyasyergazy" target="_blank" rel="noopener">написать в Telegram →</a>`;
       return;
     }
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;

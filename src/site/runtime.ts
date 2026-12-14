@@ -294,14 +294,14 @@ export function initSite(): () => void {
   // a non-KZ number: nothing is sent (no telegram, no pixel), the visitor gets direct buttons instead
   const foreign = document.createElement('div');
   foreign.className = 'ov'; foreign.id = 'ov-foreign'; foreign.setAttribute('aria-hidden', 'true');
-  foreign.innerHTML = `<div class="mdl dark" role="dialog" aria-label="номер не из казахстана">
+  foreign.innerHTML = `<div class="mdl dark" role="dialog" aria-label="номер не из Казахстана">
     <div class="grab"></div>
     <button class="x" type="button" aria-label="закрыть" data-close=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6F5F4" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     <div class="view">
-      <div class="mt">вы не<br>из казахстана?</div>
-      <div class="ms">заявки на сайте принимаю с&nbsp;казахстанских номеров. из другой страны – напишите мне напрямую</div>
-      <a class="mb" href="${'https://wa.me/77016545675'}" target="_blank" rel="noopener" data-close-later="">написать в whatsapp</a>
-      <a class="mb ghost" href="${'https://t.me/ilyasyergazy'}" target="_blank" rel="noopener" data-close-later="">написать в телеграм</a>
+      <div class="mt">вы не<br>из Казахстана?</div>
+      <div class="ms">заявки на сайте принимаются только с&nbsp;казахстанских номеров. из другой страны – напишите мне напрямую</div>
+      <a class="mb" href="${'https://wa.me/77016545675'}" target="_blank" rel="noopener" data-close-later="">написать в WhatsApp</a>
+      <a class="mb ghost" href="${'https://t.me/ilyasyergazy'}" target="_blank" rel="noopener" data-close-later="">написать в Telegram</a>
     </div>
   </div>`;
   document.getElementById('toasts')?.before(foreign);
