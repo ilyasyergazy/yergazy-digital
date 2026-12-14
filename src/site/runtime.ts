@@ -300,8 +300,8 @@ export function initSite(): () => void {
     <div class="view">
       <div class="mt">вы не<br>из Казахстана?</div>
       <div class="ms">заявки на сайте принимаю с&nbsp;казахстанских номеров. из другой страны – напишите мне напрямую</div>
-      <a class="mb" href="${'https://wa.me/77016545675'}" target="_blank" rel="noopener" data-close-later="">написать в whatsapp</a>
-      <a class="mb ghost" href="${'https://t.me/ilyasyergazy'}" target="_blank" rel="noopener" data-close-later="">написать в телеграм</a>
+      <a class="mb" href="${'https://wa.me/77016545675'}" target="_blank" rel="noopener" data-close-later="">написать в WhatsApp</a>
+      <a class="mb ghost" href="${'https://t.me/ilyasyergazy'}" target="_blank" rel="noopener" data-close-later="">написать в Telegram</a>
     </div>
   </div>`;
   document.getElementById('toasts')?.before(foreign);
