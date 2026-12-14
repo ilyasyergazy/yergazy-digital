@@ -99,6 +99,9 @@ async function bump(key: string, ttl: number): Promise<number> {
   return hit.n;
 }
 
+/** Kazakhstan numbers are +7 6xx / +7 7xx; Russia is +7 3xx/4xx/8xx/9xx */
+const isKz = (d: string) => d.length === 11 && d[0] === '7' && (d[1] === '7' || d[1] === '6');
+
 export async function POST(req: Request) {
   let body: Lead;
   try {
@@ -126,6 +129,13 @@ export async function POST(req: Request) {
   if (!(await claim(repeatKey, REPEAT_DAYS * 86400))) {
     console.info('repeat lead skipped', phoneDigits.slice(-4));
     return NextResponse.json({ ok: true, repeat: true });
+  }
+
+  // only Kazakhstan numbers (+7 6xx / +7 7xx): fake leads come with Russian +7 9xx numbers.
+  // the site shows such visitors whatsapp / telegram buttons instead of sending, so this only stops scripts
+  if (!isKz(phoneDigits)) {
+    console.info('non-KZ lead skipped', phoneDigits.slice(0, 4));
+    return NextResponse.json({ ok: false, error: 'foreign' }, { status: 422 });
   }
 
   const form = FORMS[clean(body.form, 20)] || 'заявка';
