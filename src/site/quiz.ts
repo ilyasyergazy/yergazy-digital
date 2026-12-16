@@ -24,7 +24,7 @@ const BMIN = 60000, BMAX = 600000, BSTEP = 10000;
 const money = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
 const round = (n: number, s: number) => Math.max(s, Math.round(n / s) * s);
 
-type State = { step: number; niche: number; city: number; budget: number; check: number; src: number[]; started: boolean };
+type State = { step: number; niche: number; city: number; budget: number; check: number; src: number[]; started: boolean; repeat?: boolean };
 
 function forecast(st: State) {
   const cpl = NICHES[st.niche < 0 ? 4 : st.niche][1];
@@ -77,7 +77,7 @@ function render(st: State) {
     }
     default:
       return `<div class="qz" style="align-items:flex-start">${prog(6).replace(/<i>/g, '<i class="on">')}
-        <h3 class="qq">благодарим за заявку!<br>мы свяжемся с вами<br>в ближайшее время</h3>
+        <h3 class="qq">${st.repeat ? 'вы уже оставляли<br>заявку – мы скоро<br>свяжемся с вами' : 'благодарим за заявку!<br>мы свяжемся с вами<br>в ближайшее время'}</h3>
         <p class="qp" style="margin:0">а пока посмотрите, как мы<br>работали с другими клиниками</p>
         <a class="btn" href="/medical#cases">смотреть кейсы</a></div>`;
   }
@@ -163,9 +163,19 @@ function mount(box: HTMLElement) {
     const form = e.target as HTMLFormElement;
     const tel = form.querySelector<HTMLInputElement>('input[type=tel]')!;
     if (tel.value.replace(/\D/g, '').length < 11) { tel.closest('.qtel')?.classList.add('bad'); tel.focus(); return; }
+    // only Kazakhstan numbers (+7 6xx / +7 7xx) are sent; others get direct buttons, no Lead event
+    const d = tel.value.replace(/\D/g, '');
+    if (!(d[1] === '7' || d[1] === '6')) {
+      form.innerHTML = `${prog(6)}<h3 class="qq">вы не<br>из Казахстана?</h3>
+        <p class="qp">заявки принимаются только с&nbsp;казахстанских номеров.<br>из другой страны – напишите нам напрямую</p>
+        <a class="btn" href="https://wa.me/77016545675" target="_blank" rel="noopener" style="width:100%;box-sizing:border-box;text-align:center">написать в WhatsApp</a>
+        <a class="bk" href="https://t.me/ilyasyergazy" target="_blank" rel="noopener">написать в Telegram →</a>`;
+      return;
+    }
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     btn.disabled = true; btn.textContent = 'отправляем…';
     const f = forecast(st);
+    let repeat = false;
     try {
       const res = await fetch('/api/lead', {
         method: 'POST',
@@ -175,6 +185,7 @@ function mount(box: HTMLElement) {
           name: (form.querySelector('input[name=name]') as HTMLInputElement).value,
           phone: tel.value,
           company: (form.querySelector('input[name=company]') as HTMLInputElement).value,
+          t: Math.round(performance.now()),
           needs: [
             NICHES[st.niche]?.[0] || '',
             CITIES[st.city] || '',
@@ -189,12 +200,15 @@ function mount(box: HTMLElement) {
         }),
       });
       if (!res.ok) throw new Error();
+      repeat = !!(await res.json().catch(() => ({}))).repeat;
     } catch {
       btn.disabled = false; btn.textContent = 'получить план';
       alertLine(form, 'не получилось отправить. напишите нам в WhatsApp: +7 701 654 56 75');
       return;
     }
-    track('lead');
+    // a repeat isn't a new lead: no Lead event, the thank-you step says so
+    if (!repeat) track('lead');
+    st.repeat = repeat;
     go(1);
   });
   draw();
