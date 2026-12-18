@@ -247,14 +247,14 @@ a[href="#tools"],a[href="#blog"],a[href="/#tools"],a[href="/#blog"],a[href="/blo
 /* leadar plaque v2 */
 .lp{position:relative;overflow:hidden;box-sizing:border-box;font-family:Montserrat,sans-serif}
 .lp a{text-decoration:none}
-.lp-dark{color:#F6F5F4;background:radial-gradient(ellipse 600px 420px at 80% 30%,#2A2A2A,#1A1A1A 70%);border:1px solid #2C2C2C}
-.lp-light{color:#1B1B1B;background:#FFFFFF;border:1px solid #E6E3DF;box-shadow:0 24px 60px rgba(0,0,0,.05)}
+.lp-dark{color:#F6F5F4;background:radial-gradient(ellipse 600px 420px at 80% 30%,#2A2A2A,#1A1A1A 70%);box-shadow:inset 0 0 0 1px #2C2C2C}
+.lp-light{color:#1B1B1B;background:#FFFFFF;box-shadow:inset 0 0 0 1px #E6E3DF,0 24px 60px rgba(0,0,0,.05)}
 .lp-d{border-radius:32px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:40px;padding:48px 56px 0}
 .lp-m{border-radius:24px;padding:22px 22px 0;display:flex;flex-direction:column;gap:18px}
 .lp-col{display:flex;flex-direction:column;gap:20px;padding-bottom:48px}
 .lp-m .lp-col{gap:16px;padding-bottom:0}
-.lp-chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;padding:7px 14px 7px 10px;border-radius:999px;align-self:flex-start}
-.lp-chip svg{width:18px;height:18px}
+.lp-chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;padding:6px 14px 6px 7px;border-radius:999px;align-self:flex-start}
+.lp-chip img{width:22px;height:22px;display:block}
 .lp-dark .lp-chip{background:#2E2E2E}.lp-light .lp-chip{background:#F1EFEC}
 .lp-h2{margin:0;font-weight:700;letter-spacing:-.05em;line-height:.92;font-size:48px}
 .lp-m .lp-h2{font-size:34px}
