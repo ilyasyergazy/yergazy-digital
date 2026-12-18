@@ -285,11 +285,8 @@ a[href="#tools"],a[href="#blog"],a[href="/#tools"],a[href="/#blog"],a[href="/blo
 .lp-note{font-size:13px;line-height:1.35;color:#8A8784;max-width:210px}
 .lp-m .lp-note{max-width:none;text-align:center;font-size:12px}
 .lp-ph{position:relative;display:flex;justify-content:center;align-items:flex-start}
-.lp-d .lp-ph{height:470px;align-self:end;clip-path:inset(-200px -200px 0 -200px)}
-.lp-ph .lp-phone{-webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent 98%);mask-image:linear-gradient(to bottom,#000 70%,transparent 98%)}
-.lp-d .lp-phone{-webkit-mask-size:100% 470px;mask-size:100% 470px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
-.lp-m .lp-phone{-webkit-mask-size:100% 300px;mask-size:100% 300px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
-.lp-m .lp-ph{height:300px;margin:0 -22px;clip-path:inset(-200px 0 0 0)}
+.lp-d .lp-ph{height:474px;margin-bottom:-4px;align-self:end;clip-path:inset(-200px -200px 0 -200px)}
+.lp-m .lp-ph{height:304px;margin:0 -22px -4px;clip-path:inset(-200px 0 0 0)}
 .lp-phone{width:300px;height:600px;border-radius:46px;background:#0B0B0B;padding:10px;box-sizing:border-box;box-shadow:0 30px 60px rgba(0,0,0,.35),inset 0 0 0 2px #333}
 .lp-m .lp-phone{width:260px;height:520px;border-radius:40px;padding:9px}
 .lp-scr{height:100%;border-radius:37px;background:#F6F5F4;overflow:hidden;display:flex;flex-direction:column;color:#1B1B1B}
